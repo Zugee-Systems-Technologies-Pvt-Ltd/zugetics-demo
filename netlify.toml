@@ -1,0 +1,5 @@
+# Netlify reads this on every deploy from GitHub.
+# Only the publish/ folder becomes the website; nothing is built.
+[build]
+  publish = "publish"
+  command = ""

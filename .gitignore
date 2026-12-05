@@ -1,0 +1,9 @@
+# Only the website (publish/) and its settings go to GitHub.
+# Planning notes and old copies stay on this PC: they contain a real client's details.
+/*.md
+!/README.md
+/zugetics.html
+/_redirects
+/_headers
+node_modules/
+.netlify/
