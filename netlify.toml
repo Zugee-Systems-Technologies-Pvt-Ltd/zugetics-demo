@@ -1,5 +1,8 @@
 # Netlify reads this on every deploy from GitHub.
-# Only the publish/ folder becomes the website; nothing is built.
+# publish/ is the website (nothing is built); netlify/functions/ holds the visit counter's two endpoints.
 [build]
   publish = "publish"
   command = ""
+
+[functions]
+  directory = "netlify/functions"

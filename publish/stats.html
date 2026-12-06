@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Zugetics Demo Stats</title>
+<style>
+  /* Private page: the demo's visit counter. Asks for the STATS_KEY password, then reads /api/stats. */
+  :root { --bg: #f5f2ea; --card: #fffdf8; --line: #e3dccc; --text: #1b1d17; --muted: #6c6a5d; --accent: #0f6b4f; --wa: #1a9e4f; --red: #c2341b; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #12140f; --card: #1a1d16; --line: #31362a; --text: #ece9dd; --muted: #a09d8c; --accent: #4fbf8f; --wa: #3ddc84; --red: #f0785c; } }
+  * { box-sizing: border-box; }
+  a { color: var(--accent); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  p.sub { color: var(--muted); margin: 0 0 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .l { color: var(--muted); font-size: 13px; }
+  .kpi.wa .v { color: var(--wa); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.n, th.n { text-align: right; }
+  .scroll { overflow-x: auto; }
+  .bar { height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input, select, button { font: inherit; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  input { flex: 1; min-width: 200px; }
+  button { background: var(--accent); color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+  .err { color: var(--red); margin-top: 10px; }
+  .note { color: var(--muted); font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Zugetics demo: visits</h1>
+  <p class="sub">Private. Counts from <a href="/">zugetics.getzugee.com</a>, India time. No names, IP addresses or cookies are stored.</p>
+
+  <section class="card" id="login">
+    <form id="f">
+      <input id="key" type="password" autocomplete="current-password" placeholder="Stats password (STATS_KEY)" aria-label="Stats password" required>
+      <select id="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+      <button>Show stats</button>
+    </form>
+    <div class="err" id="err" role="alert"></div>
+  </section>
+
+  <div id="out" hidden></div>
+  <p class="note">Visitors = different browsers. WhatsApp clicks count taps on "WhatsApp us"; compare them with the messages that actually arrive. Source comes from <code>?utm_source=</code> on your shared links (for example <code>https://zugetics.getzugee.com/?utm_source=whatsapp</code>) or from the site that linked to the demo.</p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (n) => Number(n).toLocaleString("en-IN");
+const NAMES = { dashboard: "Dashboard", bookings: "Booking desk", trips: "Trips & LRs", sales: "Sales & invoices", accounts: "Accounts", fleet: "Fleet", register: "Load register",
+  map: "Live GPS map", driver: "Driver app", expenses: "Expenses", bank: "Cash & bank", reports: "Reports", clients: "Clients", client: "One client", goods: "Goods", rates: "Rate cards",
+  settings: "Settings", portal: "Customer portal", vehicle: "One lorry" };
+
+function table(title, rows, label) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return `<section class="card"><h2>${title}</h2><table><thead><tr><th>${label}</th><th class="n">Count</th><th style="width:35%"></th></tr></thead><tbody>
+    ${rows.map(([k, v]) => `<tr><td>${esc(NAMES[k] || k)}</td><td class="n">${num(v)}</td><td><div class="bar" style="width:${(v / max) * 100}%"></div></td></tr>`).join("") || '<tr><td colspan="3" class="note">Nothing yet.</td></tr>'}
+    </tbody></table></section>`;
+}
+
+function render(s) {
+  const t = s.totals;
+  const kpi = (v, l, cls = "") => `<div class="card kpi ${cls}"><div class="v">${num(v)}</div><div class="l">${l}</div></div>`;
+  $("out").innerHTML = `<div class="kpis">${kpi(t.visits, "Visits")}${kpi(t.visitors, "Visitors (browsers)")}${kpi(t.tour_start, "Tours started")}${kpi(t.tour_done, "Tours finished")}
+      ${kpi(t.wa_click, `WhatsApp clicks (${num(t.wa_visitors)} ${t.wa_visitors === 1 ? "person" : "people"})`, "wa")}</div>
+    <section class="card"><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Visits</th><th class="n">Visitors</th><th class="n">Tours finished</th><th class="n">WhatsApp clicks</th></tr></thead><tbody>
+      ${s.perDay.filter((d) => d.visits || d.wa || d.tours).map((d) => `<tr><td>${esc(d.day)}</td><td class="n">${num(d.visits)}</td><td class="n">${num(d.visitors)}</td><td class="n">${num(d.tours)}</td><td class="n">${num(d.wa)}</td></tr>`).join("") || '<tr><td colspan="5" class="note">No visits in this period yet.</td></tr>'}
+    </tbody></table></div></section>
+    <div class="grid">${table("Where visitors came from", s.sources, "Source")}${table("Phone or computer", s.devices, "Device")}</div>
+    ${table("Screens opened", s.views, "Screen")}`;
+  $("out").hidden = false;
+}
+
+async function load() {
+  $("err").textContent = "";
+  const key = $("key").value.trim() || sessionStorage.getItem("zs-key") || "";
+  if (!key) return;
+  try {
+    const r = await fetch(`/api/stats?days=${$("days").value}`, { headers: { "x-stats-key": key }, cache: "no-store" });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { $("err").textContent = body.error || `Error ${r.status}`; sessionStorage.removeItem("zs-key"); return; }
+    try { sessionStorage.setItem("zs-key", key); } catch (e) { /* storage blocked: ask again next time */ }
+    render(body);
+  } catch (e) { $("err").textContent = "Could not reach the counter. Check your connection."; }
+}
+$("f").addEventListener("submit", (e) => { e.preventDefault(); load(); });
+$("days").addEventListener("change", () => { if (!$("out").hidden) load(); });
+try { if (sessionStorage.getItem("zs-key")) load(); } catch (e) { /* storage blocked */ }
+</script>
+</body>
+</html>

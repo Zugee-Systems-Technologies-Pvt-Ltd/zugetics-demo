@@ -15,3 +15,13 @@ https://zugetics.getzugee.com (Netlify, deployed from this repository's `main` b
   stay marked **Planned**.
 
 The "WhatsApp us" button goes to ZUGEE's business number.
+
+## Visit counter
+
+- The demo sends anonymous events to `/api/hit` (`netlify/functions/hit.mjs`): visits, screens opened,
+  tour started / finished and WhatsApp clicks. Stored in Netlify Blobs; no cookies, IPs or names.
+- `/stats.html` is the private stats page. It asks for the `STATS_KEY` password, a secret environment
+  variable set in Netlify for Production only. Never put the password in this repository.
+- Logic and tests: `netlify/lib/stats-core.mjs`, `tests/stats-core.test.mjs` (`npm test`).
+- Share links with a source tag to see where visitors come from, for example
+  `https://zugetics.getzugee.com/?utm_source=whatsapp` or `?utm_source=linkedin`.

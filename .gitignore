@@ -7,3 +7,7 @@
 /_headers
 node_modules/
 .netlify/
+
+# Local secrets (passwords, keys) never go to GitHub
+.env
+.env.*

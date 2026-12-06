@@ -528,6 +528,13 @@
   .lr-check .sub { color: #7a5a20; }
   @media print { .no-print { display: none !important; } }
 
+  /* Password generator */
+  .pw-opts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; }
+  .pw-opts input[type=range] { width: 100%; accent-color: var(--accent); }
+  .pw-list { display: flex; flex-direction: column; gap: 6px; }
+  .pw-row { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+  .pw-row code { flex: 1; min-width: 0; font-size: 15px; letter-spacing: .04em; word-break: break-all; }
+
   /* Responsive */
   @media (max-width: 1200px) {
     .detail { grid-template-columns: minmax(0, 1fr); height: auto; }
@@ -4303,7 +4310,8 @@ function viewSettings() {
         <label class="btn file-btn">Restore from backup<input type="file" accept="application/json,.json" data-restore></label>
         <button class="btn" data-act="reset-demo">Load sample data</button>
         <button class="btn danger" data-act="clear-data">Clear all data</button></div>
-      <p class="small muted" style="padding:0 16px 16px">${S.dataMode === 'blank' ? 'Working with your own data.' : 'Showing sample data.'} Clearing keeps firm details, numbering, goods categories, load types, expense categories and the Cash and bank accounts.</p></section></div>`;
+      <p class="small muted" style="padding:0 16px 16px">${S.dataMode === 'blank' ? 'Working with your own data.' : 'Showing sample data.'} Clearing keeps firm details, numbering, goods categories, load types, expense categories and the Cash and bank accounts.</p></section>
+    <div style="margin-top:16px">${pwCard()}</div></div>`;
 }
 function saveFirm(f) {
   const v = Object.fromEntries(new FormData(f));
@@ -5744,6 +5752,66 @@ function polishSample() {
   });
 }
 
+/* ================= password generator (Settings) =================
+   Strong random passwords made in this browser with its secure random generator (crypto.getRandomValues).
+   Nothing is saved or sent anywhere: the list lives only in this page and clears on reload. */
+const PW_SETS = { upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower: 'abcdefghijklmnopqrstuvwxyz', digits: '0123456789', symbols: '!@#$%^&*()-_=+[]{};:,.?/' };
+const PW_SIMILAR = /[O0Il1]/g;
+const PW = { len: 16, upper: true, lower: true, digits: true, symbols: true, noSimilar: true, count: 5, list: [] };
+// A random whole number from 0 to n-1, with no bias towards any value
+function pwRandom(n) {
+  const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+}
+const pwSets = () => Object.keys(PW_SETS).filter(k => PW[k]).map(k => PW.noSimilar ? PW_SETS[k].replace(PW_SIMILAR, '') : PW_SETS[k]);
+function pwMake() {
+  const sets = pwSets(); if (!sets.length) return '';
+  const all = sets.join(''), chars = sets.map(s => s[pwRandom(s.length)]); // at least one of each chosen type
+  while (chars.length < PW.len) chars.push(all[pwRandom(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) { const j = pwRandom(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; } // shuffle
+  return chars.join('');
+}
+const pwBits = () => { const n = pwSets().join('').length; return n ? Math.round(PW.len * Math.log2(n)) : 0; };
+const pwStrength = b => b >= 100 ? ['Very strong', 'green', 100] : b >= 72 ? ['Strong', 'green', 80] : b >= 50 ? ['Fair', 'amber', 55] : ['Weak', 'red', 25];
+function pwGenerate() { PW.list = Array.from({ length: PW.count }, pwMake).filter(Boolean); }
+function pwCard() {
+  if (!PW.list.length && pwSets().length) pwGenerate();
+  const bits = pwBits(), [lbl, cls, pct] = pwStrength(bits);
+  const opt = (k, l) => `<label class="chk"><input type="checkbox" data-pw="${k}" ${PW[k] ? 'checked' : ''}> ${l}</label>`;
+  return card('Password generator', '<button class="btn sm primary" data-act="pw-gen">Generate new</button>', `<div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+    <div class="pw-opts">
+      <div class="field"><label for="pw-len">Length: <b class="mono" id="pw-len-v">${PW.len}</b> characters</label><input id="pw-len" type="range" min="8" max="64" value="${PW.len}" data-pw="len"></div>
+      <div class="field"><label for="pw-n">How many</label><select class="input" id="pw-n" data-pw="count" style="width:auto">${optList([1, 3, 5, 10].map(n => [n, n]), PW.count)}</select></div>
+    </div>
+    <div class="multi">${opt('upper', 'Capitals (A–Z)')}${opt('lower', 'Small letters (a–z)')}${opt('digits', 'Numbers (0–9)')}${opt('symbols', 'Symbols (! @ # $ …)')}${opt('noSimilar', 'Leave out look-alikes (0 O 1 l I)')}</div>
+    <div><div class="bar"><span style="width:${bits ? pct : 0}%;background:var(--${cls})"></span></div>
+      <div class="sub" style="margin-top:4px">${bits ? `<b>${lbl}</b> · about ${bits} bits of randomness` : 'Tick at least one character type'}</div></div>
+    <div class="pw-list">${PW.list.map((p, i) => `<div class="pw-row"><code class="mono">${esc(p)}</code><button class="btn sm" data-act="pw-copy" data-i="${i}">Copy</button></div>`).join('')}</div>
+    <p class="small muted" style="margin:0">Made in this browser with its secure random generator. Passwords are not saved or sent anywhere, and the list clears when the page reloads.</p></div>`,
+    'Strong random passwords for email, bank, GST portal or staff logins');
+}
+function pwCopy(text) {
+  const ok = () => toast('Password copied');
+  const fallback = () => {
+    const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(t); t.select(); let done = false;
+    try { done = document.execCommand('copy'); } catch (e) { /* not allowed */ }
+    t.remove(); done ? ok() : toast('Copy is blocked here; select the password and copy it');
+  };
+  try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (e) { fallback(); }
+}
+Object.assign(VACT, {
+  'pw-gen': () => { pwGenerate(); },
+  'pw-copy': d => { pwCopy(PW.list[+d.i] || ''); return false; }
+});
+document.addEventListener('input', ev => { if (ev.target.dataset.pw === 'len') { const v = document.getElementById('pw-len-v'); if (v) v.textContent = ev.target.value; } });
+document.addEventListener('change', ev => {
+  const el = ev.target, k = el.dataset.pw; if (!k) return;
+  PW[k] = el.type === 'checkbox' ? el.checked : +el.value;
+  pwGenerate(); render();
+});
+
 /* ================= render ================= */
 const VIEWS = { dashboard: viewDashboard, bookings: viewBookings, trips: viewTrips, map: viewMap, accounts: viewAccounts, reports: viewReports, fleet: viewFleet, driver: viewDriver, portal: viewPortal, clients: viewClients, goods: viewGoods, register: viewRegister, sales: viewSales, expenses: viewExpenses, bank: viewBank, settings: viewSettings, client: viewClient, rates: viewRates, vehicle: viewVehicle };
 function render() {
@@ -5788,7 +5856,35 @@ try { S.theme = localStorage.getItem('zugetics-theme') || 'light'; } catch (e) {
 S.uiLang = 'en';
 render();
 try { const l = localStorage.getItem('zugetics-lang'); if (l === 'ta') setLang(l); } catch (e) { /* storage blocked */ }
-try { if (firstVisit && !localStorage.getItem('zugetics-tour-seen')) { localStorage.setItem('zugetics-tour-seen', '1'); setTimeout(tourStart, 700); } } catch (e) { /* storage blocked: no auto tour */ }
+try { if (firstVisit && !localStorage.getItem('zugetics-tour-seen')) { localStorage.setItem('zugetics-tour-seen', '1'); setTimeout(() => tourStart(), 700); } } catch (e) { /* storage blocked: no auto tour */ }
+
+/* ================= visit counter =================
+   Sends anonymous events to /api/hit (netlify/functions/hit.mjs): a visit, each screen opened once per
+   page load, tour started / finished, and taps on WhatsApp links. A random id kept in this browser
+   tells repeat visits apart; no cookies, names or typed data are sent. Only runs on the live site. */
+(() => {
+  if (!/(^|\.)getzugee\.com$|\.netlify\.app$/.test(location.hostname)) return;
+  let vid = '';
+  try { vid = localStorage.getItem('zugetics-vid') || ''; if (!vid) { vid = Math.random().toString(36).slice(2, 14); localStorage.setItem('zugetics-vid', vid); } }
+  catch (e) { vid = Math.random().toString(36).slice(2, 14); }
+  const device = matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 'phone' : 'computer';
+  const utm = new URLSearchParams(location.search).get('utm_source');
+  let ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) { /* bad referrer */ }
+  const src = utm || (ref && ref !== location.hostname ? ref.split('.').slice(-2, -1)[0] || ref : '');
+  const send = (type, detail = '') => {
+    const body = JSON.stringify({ type, vid, device, src, detail });
+    try { if (!navigator.sendBeacon('/api/hit', new Blob([body], { type: 'text/plain' }))) throw 0; }
+    catch (e) { fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {}); }
+  };
+  send('visit');
+  const seen = new Set();
+  const noteView = () => { if (TI < 0 && !seen.has(S.view)) { /* screens the guided tour opens are not counted */ seen.add(S.view); send('view', S.view); } };
+  noteView();
+  const _r = render; render = function () { _r(); noteView(); };
+  const _ts = tourStart; tourStart = function () { send('tour_start'); _ts(); };
+  const _te = tourEnd; tourEnd = function () { if (TI === TOUR.length - 1) send('tour_done'); _te(); };
+  document.addEventListener('click', (e) => { if (e.target.closest('a[href*="wa.me/"]')) send('wa_click'); }, true);
+})();
 </script>
 </body>
 </html>
