@@ -72,12 +72,13 @@ function table(title, rows, label) {
 function render(s) {
   const t = s.totals;
   const kpi = (v, l, cls = "") => `<div class="card kpi ${cls}"><div class="v">${num(v)}</div><div class="l">${l}</div></div>`;
-  $("out").innerHTML = `<div class="kpis">${kpi(t.visits, "Visits")}${kpi(t.visitors, "Visitors (browsers)")}${kpi(t.tour_start, "Tours started")}${kpi(t.tour_done, "Tours finished")}
+  $("out").innerHTML = `<div class="kpis">${kpi(t.visits, "Visits")}${kpi(t.visitors, "Visitors (browsers)")}${kpi(t.tour_start, "Tours started")}${kpi(t.tour_done, "Tours finished")}${kpi(t.tour_skip ?? 0, "Tours left early")}
       ${kpi(t.wa_click, `WhatsApp clicks (${num(t.wa_visitors)} ${t.wa_visitors === 1 ? "person" : "people"})`, "wa")}</div>
     <section class="card"><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Visits</th><th class="n">Visitors</th><th class="n">Tours finished</th><th class="n">WhatsApp clicks</th></tr></thead><tbody>
       ${s.perDay.filter((d) => d.visits || d.wa || d.tours).map((d) => `<tr><td>${esc(d.day)}</td><td class="n">${num(d.visits)}</td><td class="n">${num(d.visitors)}</td><td class="n">${num(d.tours)}</td><td class="n">${num(d.wa)}</td></tr>`).join("") || '<tr><td colspan="5" class="note">No visits in this period yet.</td></tr>'}
     </tbody></table></div></section>
     <div class="grid">${table("Where visitors came from", s.sources, "Source")}${table("Phone or computer", s.devices, "Device")}</div>
+    ${table("Where visitors left the tour", (s.tourLeft || []).map(([k, v]) => [k.replace(/^(\d+)-/, "Step $1: ").replace(/-/g, " ").replace(/^Step 0: /, "Welcome: "), v]), "Step")}
     ${table("Screens opened", s.views, "Screen")}`;
   $("out").hidden = false;
 }

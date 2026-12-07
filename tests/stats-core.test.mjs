@@ -32,12 +32,15 @@ test("totals: visits, distinct visitors, sources, tours and WhatsApp clicks", ()
     { type: "view", vid: "v1", device: "phone", detail: "trips" },
     { type: "tour_start", vid: "v2", device: "computer" },
     { type: "tour_done", vid: "v2", device: "computer" },
+    { type: "tour_skip", vid: "v1", device: "phone", detail: "3-Everything about one trip" },
+    { type: "tour_skip", vid: "v3", device: "phone", detail: "1-Bookings and quotes" },
     { type: "wa_click", vid: "v1", device: "phone" },
     { type: "wa_click", vid: "v1", device: "phone" }
   ];
   const records = ev.map((e, i) => parseKey(key(e, i)));
   const s = summarise(records, lastDays(7, NOW));
-  assert.deepEqual(s.totals, { visits: 3, tour_start: 1, tour_done: 1, wa_click: 2, visitors: 2, wa_visitors: 1 });
+  assert.deepEqual(s.totals, { visits: 3, tour_start: 1, tour_done: 1, tour_skip: 2, wa_click: 2, visitors: 2, wa_visitors: 1 });
+  assert.deepEqual(s.tourLeft, [["1-bookings-and-quotes", 1], ["3-everything-about-one-trip", 1]]);
   assert.deepEqual(s.sources, [["whatsapp", 2], ["direct", 1]]);
   assert.deepEqual(s.views, [["trips", 1]]);
   assert.deepEqual(s.perDay[0], { day: "2026-12-07", visits: 3, visitors: 2, tours: 1, wa: 2 });

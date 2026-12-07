@@ -264,6 +264,8 @@
   #tour-card h3 { font-size: 17px; margin: 4px 0 6px; }
   #tour-card p { margin: 0; font-size: 14px; color: var(--text); line-height: 1.55; }
   #tour-card ul { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); }
+  #tour-card .tour-wa { display: block; margin-top: 12px; padding: 11px 14px; border-radius: 10px; background: #25d366; color: #08301a; font-weight: 700; font-size: 14.5px; text-align: center; text-decoration: none; }
+  #tour-card .tour-wa:hover { filter: brightness(1.05); }
   .tour-dots { display: flex; gap: 4px; margin: 14px 0 12px; }
   .tour-dots span { flex: 1; height: 3px; border-radius: 2px; background: var(--border); }
   .tour-dots span.on { background: var(--accent); }
@@ -600,7 +602,7 @@
       </form>
       <div class="spacer"></div>
       <select class="input top-sel" id="branch-sel" aria-label="Branch"><option value="all">All branches</option><option value="salem">Salem branch</option><option value="chennai">Chennai branch</option></select>
-      <button class="btn" data-act="tour" title="A 2-minute guided walk through the whole flow"><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><span class="tour-lbl"> Take the tour</span></button>
+      <button class="btn" data-act="tour" title="A 1-minute guided walk through one load"><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><span class="tour-lbl"> Take the tour</span></button>
       <button class="btn primary" data-act="wizard">+ New booking</button>
       <label class="lang-pick" title="Language"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
         <select id="lang-sel" aria-label="Language"><option value="en">English</option><option value="ta">தமிழ்</option></select></label>
@@ -3121,37 +3123,25 @@ function setLang(l) {
 
 /* ================= guided tour ================= */
 // Each step sets up the screen (view, tab, open trip), then spotlights one element and explains it.
+// Five steps on purpose: the 15-step version was never finished by a single visitor (stats, Dec 2026).
+// Only what works in the demo is shown; planned features (tracking map, customer portal, WhatsApp
+// sending, e-way bill) are left out.
 const TOUR = [
-  { title: 'Welcome to Zugetics', body: 'This tour follows one load the way Sri Murugan Logistics works: an enquiry on WhatsApp, a quote, the lorry, the trip, the bill and the payment. It takes about 2 minutes.',
-    list: ['Use <b>Next</b> / <b>Back</b> or the arrow keys', 'Press <b>Esc</b> to leave at any time', 'Everything here is sample data'] },
-  { title: "Today's highway", target: '.route-card', go: () => { S.view = 'dashboard'; S.period = 'today'; },
-    body: 'Every load from enquiry to bill on one road. A red pin means something at that stage needs action now. The traffic light above counts what is critical, what to watch, and what is on track.' },
-  { title: 'Act now, the yard and the cash', target: '.cr-grid', go: () => { S.view = 'dashboard'; },
-    body: 'The most urgent alerts with a one-click fix, every own lorry shown by its number plate and what it is doing, and the money that came in and went out this month.' },
-  { title: '1. The enquiry arrives', target: '.list-pane', go: () => { S.view = 'bookings'; S.enqFilter = 'open'; S.activeEnq = 'E104'; },
-    body: 'WhatsApp messages, phone calls and website requests all land in one inbox. The booking desk sees every request and who is waiting.' },
-  { title: '2. Quote in seconds', target: '.quote-pane', go: () => { S.view = 'bookings'; S.activeEnq = 'E104'; },
-    body: 'Past rates on this route are shown. Pick an own or market lorry and see the margin <b>before</b> quoting. One click sends the quote on WhatsApp; when the customer says yes, the LR is created automatically.' },
-  { title: '3. Every load on one board', target: '.board', go: () => { S.view = 'trips'; },
-    body: 'Each LR moves left to right: needs a lorry → loading → in transit → delivered → POD in. Late trucks are marked red.' },
-  { title: 'Part loads share one lorry', target: '#tour-partloads', go: () => { S.view = 'trips'; },
-    body: "Tick several customers' small loads, check the truck's capacity, and combine them. The hire is split by weight and a loading slip is printed for the driver." },
-  { title: '4. The trip in detail', target: '#drawer', go: () => { S.view = 'trips'; S.drawer = S.lrAlias?.['RK-24579'] || 'RK-24579'; },
-    body: 'Trip 360: a live map with client, route, vehicle and goods side by side, then the e-way bill, freight, lorry hire, advance, TDS and the balance due to the owner. LR, invoice, loading slip and tracking link are one click away.' },
-  { title: '5. Live tracking', target: '#map', go: () => { S.view = 'map'; S.focus = null; },
-    body: "Every lorry on the map with speed, km left and ETA. Delays and arrivals are flagged. Customers get their own tracking link, so they don't need to call." },
-  { title: '6. Driver app in Tamil', target: '.phone', go: () => { S.view = 'driver'; S.lang = 'ta'; },
-    body: 'One big button for each step. The driver sends the POD photo from the phone, and that photo releases the customer bill and the owner\'s balance.' },
-  { title: '7. Bills and collections', target: '#tour-recv', go: () => { S.view = 'accounts'; S.accTab = 'recv'; S.lang = 'en'; },
-    body: 'Every freight bill with what is paid, what is due and how late. Record part payments with UPI or cheque details, and send reminders on WhatsApp.' },
-  { title: '8. Profit for each lorry', target: '#tour-pl', go: () => { S.view = 'reports'; S.rPeriod = '30'; },
-    body: 'Freight minus diesel, service, toll, driver salary, EMI and insurance. The owner sees which lorries, routes and customers really make money.' },
-  { title: '9. Fuel theft alerts', target: '.alert-row', go: () => { S.view = 'fleet'; S.fleetTab = 'fuel'; },
-    body: 'Mileage is checked on every diesel fill. A fill far below the lorry\'s normal km per litre is flagged at once, along with the pump it came from.' },
-  { title: '10. The customer portal', target: '.portal-head', go: () => { S.role = 'customer'; S.portalAuth = true; S.portalCust = 'kaveri'; S.portalTab = 'overview'; },
-    body: 'Customers log in with a WhatsApp OTP to book loads, track lorries, download PODs and pay invoices themselves. Fewer calls to the office.' },
-  { title: "That's the full flow", body: 'Enquiry → quote → lorry → trip → POD → bill → payment, all in one system, with WhatsApp at every step.',
-    list: ['Click any trip card to open its details', 'Switch <b>Owner / Booking desk / Accountant</b> at the top right to see each role', 'Restart this tour from <b>Take the tour</b> any time', '<b>Want Zugetics for your company?</b> <a href="https://wa.me/919629144648?text=Hi%20ZUGEE%2C%20I%20tried%20the%20Zugetics%20demo%20and%20want%20it%20for%20my%20transport%20company." target="_blank" rel="noopener">WhatsApp us</a>'] }
+  { title: 'Welcome to Zugetics', body: 'A 1-minute look at how one load moves through Sri Murugan Logistics, a sample company: booking, trip, bill and profit.',
+    list: ['5 short steps', 'Everything here is sample data', 'Press <b>Esc</b> to leave at any time'] },
+  { title: '1. Bookings and quotes', target: '.quote-pane', go: () => { S.view = 'bookings'; S.enqFilter = 'open'; S.activeEnq = 'E104'; },
+    body: 'Every enquiry, by phone or WhatsApp, goes into one booking list. Past rates on the route are shown, and you see your margin with an own or market lorry <b>before</b> you quote. When the customer agrees, the LR is created for you.' },
+  { title: '2. Every load on one board', target: '.board', go: () => { S.view = 'trips'; },
+    body: 'Each LR moves left to right: needs a lorry, loading, in transit, delivered, POD in. Late loads are marked red, so nothing is forgotten.' },
+  { title: '3. Everything about one trip', target: '#drawer', go: () => { S.view = 'trips'; S.drawer = S.lrAlias?.['RK-24579'] || 'RK-24579'; },
+    body: 'Freight, lorry hire, advance, TDS and the balance due to the lorry owner, side by side. The LR and the invoice print in one click.' },
+  { title: '4. Bills and collections', target: '#tour-recv', go: () => { S.view = 'accounts'; S.accTab = 'recv'; },
+    body: 'Every freight bill with what is paid, what is due and how many days late. Record part payments by UPI, cheque or cash.' },
+  { title: '5. Profit for each lorry', target: '#tour-pl', go: () => { S.view = 'reports'; S.rPeriod = '30'; },
+    body: 'Freight minus diesel, tolls, service, driver salary, EMI and insurance. See which lorries, routes and customers really make money.' },
+  { title: 'Want Zugetics for your transport company?', cta: true,
+    body: 'That was one load from booking to profit. Zugetics is being built now. Tell us how your company works and we will show you how it fits.',
+    list: ['Explore on your own: click any trip card, or open <b>All features</b> in the menu', 'Restart this tour any time from <b>Take the tour</b>'] }
 ];
 let TI = -1;
 function tourStart() { TI = 0; tourShow(); }
@@ -3172,8 +3162,9 @@ function tourShow() {
     document.body.insertAdjacentHTML('beforeend', '<div id="tour-block"></div><div id="tour-spot"></div><div id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title"></div>');
   }
   const last = TI === TOUR.length - 1;
-  document.getElementById('tour-card').innerHTML = `<div class="step">${TI === 0 ? 'Guided tour' : `Step ${TI} of ${TOUR.length - 2}`}</div>
+  document.getElementById('tour-card').innerHTML = `<div class="step">${TI === 0 ? 'Guided tour' : last ? 'Done' : `Step ${TI} of ${TOUR.length - 2}`}</div>
     <h3 id="tour-title">${st.title}</h3><p>${st.body}</p>${st.list ? `<ul>${st.list.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    ${st.cta ? `<a class="tour-wa" href="${document.querySelector('.wa-cta').href}" target="_blank" rel="noopener">WhatsApp us about Zugetics</a>` : ''}
     <div class="tour-dots">${TOUR.map((_, i) => `<span class="${i <= TI ? 'on' : ''}"></span>`).join('')}</div>
     <div class="tour-nav">${last ? '' : '<button class="btn ghost sm" data-tour="end">Skip tour</button>'}<span class="spacer"></span>
       ${TI > 0 ? '<button class="btn sm" data-tour="back">Back</button>' : ''}
@@ -5860,7 +5851,7 @@ try { if (firstVisit && !localStorage.getItem('zugetics-tour-seen')) { localStor
 
 /* ================= visit counter =================
    Sends anonymous events to /api/hit (netlify/functions/hit.mjs): a visit, each screen opened once per
-   page load, tour started / finished, and taps on WhatsApp links. A random id kept in this browser
+   page load, tour started / finished / left (with the step), and taps on WhatsApp links. A random id kept in this browser
    tells repeat visits apart; no cookies, names or typed data are sent. Only runs on the live site. */
 (() => {
   if (!/(^|\.)getzugee\.com$|\.netlify\.app$/.test(location.hostname)) return;
@@ -5882,7 +5873,10 @@ try { if (firstVisit && !localStorage.getItem('zugetics-tour-seen')) { localStor
   noteView();
   const _r = render; render = function () { _r(); noteView(); };
   const _ts = tourStart; tourStart = function () { send('tour_start'); _ts(); };
-  const _te = tourEnd; tourEnd = function () { if (TI === TOUR.length - 1) send('tour_done'); _te(); };
+  // Where a visitor leaves the tour: "3-everything-about-one-trip" (the stats page shows these).
+  const stepName = () => `${TI}-${TOUR[TI].title.replace(/^\d+\.\s*/, '')}`;
+  const _te = tourEnd; tourEnd = function () { if (TI >= 0) send(TI === TOUR.length - 1 ? 'tour_done' : 'tour_skip', TI === TOUR.length - 1 ? '' : stepName()); _te(); };
+  addEventListener('pagehide', () => { if (TI >= 0 && TI < TOUR.length - 1) { send('tour_skip', stepName()); TI = -1; } });
   document.addEventListener('click', (e) => { if (e.target.closest('a[href*="wa.me/"]')) send('wa_click'); }, true);
 })();
 </script>

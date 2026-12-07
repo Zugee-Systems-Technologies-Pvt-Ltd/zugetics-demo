@@ -7,7 +7,8 @@
 // the same moment never overwrite each other:
 //   d/<YYYY-MM-DD>/<type>.<source>.<device>.<detail>.<visitor>.<time><random>
 
-export const EVENT_TYPES = ["visit", "view", "tour_start", "tour_done", "wa_click"];
+// tour_skip: a visitor left the tour early; its detail is the step, e.g. "3-everything-about-one-trip".
+export const EVENT_TYPES = ["visit", "view", "tour_start", "tour_done", "tour_skip", "wa_click"];
 export const DEVICES = ["phone", "computer"];
 const MAX_DAYS = 90;
 
@@ -29,7 +30,7 @@ export function eventKey(body, now = Date.now(), rand = Math.random) {
   if (visitor === "-") return null;
   const device = DEVICES.includes(body.device) ? body.device : "computer";
   const tail = `${now.toString(36)}${Math.floor(rand() * 1e6).toString(36)}`;
-  return `d/${istDay(now)}/${body.type}.${token(body.src)}.${device}.${token(body.detail)}.${visitor}.${tail}`;
+  return `d/${istDay(now)}/${body.type}.${token(body.src)}.${device}.${token(body.detail, 40)}.${visitor}.${tail}`;
 }
 
 /** Parses a key back into its record, or null if it was not written by eventKey. */
@@ -50,8 +51,8 @@ const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 /** Adds up event records into the numbers the stats page shows. */
 export function summarise(records, days) {
   const perDay = Object.fromEntries(days.map((d) => [d, { visits: 0, visitors: new Set(), tours: 0, wa: 0 }]));
-  const visitors = new Set(), waVisitors = new Set(), sources = {}, devices = {}, views = {};
-  const totals = { visits: 0, tour_start: 0, tour_done: 0, wa_click: 0 };
+  const visitors = new Set(), waVisitors = new Set(), sources = {}, devices = {}, views = {}, tourLeft = {};
+  const totals = { visits: 0, tour_start: 0, tour_done: 0, tour_skip: 0, wa_click: 0 };
   for (const r of records) {
     const day = perDay[r.day];
     if (!day) continue;
@@ -62,6 +63,7 @@ export function summarise(records, days) {
     else {
       totals[r.type]++;
       if (r.type === "tour_done") day.tours++;
+      if (r.type === "tour_skip") bump(tourLeft, r.detail);
       if (r.type === "wa_click") { day.wa++; waVisitors.add(r.vid); }
     }
   }
@@ -71,7 +73,9 @@ export function summarise(records, days) {
     perDay: days.map((d) => ({ day: d, visits: perDay[d].visits, visitors: perDay[d].visitors.size, tours: perDay[d].tours, wa: perDay[d].wa })),
     sources: sorted(sources),
     devices: sorted(devices),
-    views: sorted(views)
+    views: sorted(views),
+    // In tour order (by the step number at the start of each detail), not by count.
+    tourLeft: Object.entries(tourLeft).sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10))
   };
 }
 
